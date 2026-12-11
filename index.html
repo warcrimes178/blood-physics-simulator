@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BLOOD PHYSICS 3D (BETA) — Multiplayer Ragdoll &amp; Gore Sandbox</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Blood vignette / damage overlay -->
+    <div id="damage-vignette"></div>
+    <div id="slomo-overlay">
+      <span>SLOW MOTION [T]</span>
+    </div>
+
+    <!-- HUD (shown during active play) -->
+    <div id="hud" class="hidden">
+      <!-- Top Left: Room & Player info -->
+      <div id="top-left-bar">
+        <div class="room-badge" id="room-badge">
+          <span class="dot"></span>
+          <span id="room-status-text">SOLO SANDBOX</span>
+          <button id="copy-link-btn" class="mini-btn hidden" title="Copy Invite Link">COPY LINK</button>
+        </div>
+        <div id="player-list"></div>
+      </div>
+
+      <!-- Top Right: Killfeed & Stats -->
+      <div id="top-right-bar">
+        <div id="perf-stats">60 FPS | 0 DROPLETS</div>
+        <div id="killfeed"></div>
+      </div>
+
+      <!-- Magnified Optical Sniper Scope Overlay (visible when ADS with Bolt Rifle) -->
+      <div id="sniper-scope" class="hidden">
+        <div class="scope-ring">
+          <div class="scope-tint"></div>
+          <div class="scope-line-h"></div>
+          <div class="scope-line-v"></div>
+          <div class="scope-post-l"></div>
+          <div class="scope-post-r"></div>
+          <div class="scope-post-b"></div>
+          <div class="scope-dot"></div>
+          <div class="scope-mildot md-l1"></div>
+          <div class="scope-mildot md-l2"></div>
+          <div class="scope-mildot md-r1"></div>
+          <div class="scope-mildot md-r2"></div>
+          <div class="scope-mildot md-b1"></div>
+          <div class="scope-mildot md-b2"></div>
+        </div>
+      </div>
+
+      <!-- Center Crosshair -->
+      <div id="crosshair">
+        <div class="ch-line ch-top"></div>
+        <div class="ch-line ch-bottom"></div>
+        <div class="ch-line ch-left"></div>
+        <div class="ch-line ch-right"></div>
+        <div class="ch-dot"></div>
+        <div id="hitmarker" class="hidden">
+          <span class="hm-1"></span>
+          <span class="hm-2"></span>
+          <span class="hm-3"></span>
+          <span class="hm-4"></span>
+        </div>
+      </div>
+      <div id="anatomy-callout" class="hidden"></div>
+      <div id="interaction-hint" class="hidden"></div>
+
+      <!-- Bottom Left: Health, Bleed, Limb Diagram -->
+      <div id="bottom-left-hud">
+        <div id="limb-diagram" title="Body Integrity">
+          <svg viewBox="0 0 64 110" width="52" height="90">
+            <circle id="limb-head" cx="32" cy="14" r="9" class="limb-ok" />
+            <rect id="limb-torso" x="21" y="26" width="22" height="34" rx="5" class="limb-ok" />
+            <rect id="limb-larm" x="9" y="28" width="9" height="32" rx="4" class="limb-ok" />
+            <rect id="limb-rarm" x="46" y="28" width="9" height="32" rx="4" class="limb-ok" />
+            <rect id="limb-lleg" x="21" y="63" width="9" height="40" rx="4" class="limb-ok" />
+            <rect id="limb-rleg" x="34" y="63" width="9" height="40" rx="4" class="limb-ok" />
+          </svg>
+        </div>
+        <div class="vitals-panel">
+          <div class="vitals-row">
+            <span class="label">HEALTH</span>
+            <span id="hp-value" class="value">100</span>
+          </div>
+          <div class="bar-track">
+            <div id="hp-bar" class="bar-fill" style="width: 100%"></div>
+          </div>
+          <div id="bleed-indicator" class="bleed-tag hidden">BLEEDING</div>
+          <div class="controls-mini">
+            [WASD] Move · [LMB] Attack · [RMB] Aim / Heavy · [I / TAB] Inventory · [E] Carry · [F] Stash · [Q] Spawn · [O] Graphics/RT · [T] Slow-Mo · [R] Reload · [G] Inspect
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Right: Weapon & Ammo -->
+      <div id="bottom-right-hud">
+        <div id="weapon-name">9MM PISTOL</div>
+        <div id="ammo-display">
+          <span id="ammo-current">15</span>
+          <span class="ammo-sep">/</span>
+          <span id="ammo-max">15</span>
+        </div>
+        <div id="weapon-slots">
+          <div class="slot active" data-slot="0"><span>1</span>Pistol</div>
+          <div class="slot" data-slot="1"><span>2</span>Magnum</div>
+          <div class="slot" data-slot="2"><span>3</span>SMG</div>
+          <div class="slot" data-slot="3"><span>4</span>Shotgun</div>
+          <div class="slot" data-slot="4"><span>5</span>Rifle</div>
+          <div class="slot" data-slot="5"><span>6</span>Bolt</div>
+          <div class="slot" data-slot="6"><span>7</span>Katana</div>
+          <div class="slot" data-slot="7"><span>8</span>Axe</div>
+          <div class="slot" data-slot="8"><span>9</span>Grabber</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sandbox Spawn Menu (Toggle with Q) -->
+    <div id="spawn-menu" class="modal hidden">
+      <div class="modal-card spawn-card">
+        <div class="modal-header">
+          <h2>SANDBOX SPAWNER</h2>
+          <span class="hint">Press [Q] or [ESC] to close</span>
+        </div>
+        <div class="spawn-grid">
+          <button class="spawn-btn" data-spawn="dummy_idle">
+            <span class="spawn-icon">🧍</span>
+            <strong>Test Dummy</strong>
+            <small>Standing ragdoll target</small>
+          </button>
+          <button class="spawn-btn" data-spawn="dummy_wander">
+            <span class="spawn-icon">🏃</span>
+            <strong>Civilian</strong>
+            <small>Walks, runs, jumps &amp; cowers</small>
+          </button>
+          <button class="spawn-btn" data-spawn="dummy_hostile">
+            <span class="spawn-icon">💀</span>
+            <strong>Hostile Brawler</strong>
+            <small>Chases &amp; attacks players</small>
+          </button>
+          <button class="spawn-btn" data-spawn="barrel">
+            <span class="spawn-icon">🛢️</span>
+            <strong>Explosive Barrel</strong>
+            <small>Shoot to detonate &amp; gib</small>
+          </button>
+          <button class="spawn-btn" data-spawn="sawblade">
+            <span class="spawn-icon">⚙️</span>
+            <strong>Sawblade Trap</strong>
+            <small>Slices limbs on contact</small>
+          </button>
+          <button class="spawn-btn" data-spawn="crate">
+            <span class="spawn-icon">📦</span>
+            <strong>Physics Crate</strong>
+            <small>Grab &amp; fling at dummies</small>
+          </button>
+        </div>
+        <div class="spawn-actions">
+          <button id="btn-spawn-wave" class="action-btn danger">Spawn 4 Dummies</button>
+          <button id="btn-spawn-cower" class="action-btn">Spawn Cowering</button>
+          <button id="btn-pvp-toggle" class="action-btn">PvP Friendly Fire: ON</button>
+          <button id="btn-clear-blood" class="action-btn secondary">Clean Blood</button>
+          <button id="btn-clear-ragdolls" class="action-btn secondary">Clear Corpses</button>
+        </div>
+        <div class="map-switch-bar">
+          <span class="map-switch-label">MAP</span>
+          <button type="button" class="map-btn active" data-map="arena">Lab</button>
+          <button type="button" class="map-btn" data-map="city">City</button>
+          <button type="button" class="map-btn" data-map="bridge">Bridge</button>
+          <button type="button" class="map-btn" data-map="house">House</button>
+          <button type="button" class="map-btn" data-map="river">River</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Armory & Inventory Modal (Toggle with I or Tab) -->
+    <div id="inventory-menu" class="modal hidden">
+      <div class="modal-card inventory-card">
+        <div class="modal-header">
+          <div>
+            <h2>ARMORY &amp; INVENTORY</h2>
+            <span class="hint">Click a hotbar slot below (1–9), then click any weapon to equip it</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="hint">[I / TAB / ESC] Close</span>
+            <button id="inv-close-btn" type="button" class="mini-btn">✕ CLOSE</button>
+          </div>
+        </div>
+        <div id="inv-tabs" class="inv-tabs">
+          <button type="button" class="inv-tab active" data-cat="all">ALL WEAPONS (29)</button>
+          <button type="button" class="inv-tab" data-cat="guns">GUNS (12)</button>
+          <button type="button" class="inv-tab" data-cat="blades">BLADES (8)</button>
+          <button type="button" class="inv-tab" data-cat="props">PROPS &amp; TOOLS (9)</button>
+          <button type="button" class="inv-tab" data-cat="backpack">BACKPACK (<span id="inv-backpack-count">0</span>)</button>
+        </div>
+        <div id="inv-grid" class="inv-grid"></div>
+        <div class="inv-hotbar-wrap">
+          <div class="inv-hotbar-label">HOTBAR LOADOUT SLOTS (CLICK SLOT THEN CLICK WEAPON TO BIND)</div>
+          <div id="inv-hotbar-strip" class="inv-hotbar"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Death Screen Overlay (transparent center so you watch your ragdoll die!) -->
+    <div id="death-overlay" class="hidden">
+      <div class="death-banner">
+        <h1 id="death-title">ELIMINATED</h1>
+        <p id="death-detail">Killed by Blunt Force Trauma</p>
+        <div class="death-actions">
+          <button id="respawn-btn" class="primary-btn">RESPAWN [R]</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause / Resume Overlay -->
+    <div id="pause-overlay" class="modal hidden">
+      <div class="modal-card pause-card">
+        <h2>PAUSED</h2>
+        <p id="pause-room-info">Solo Sandbox</p>
+        <div class="pause-buttons">
+          <button id="resume-btn" class="primary-btn">RESUME GAME</button>
+          <button id="pause-copy-btn" class="action-btn hidden">COPY INVITE LINK</button>
+          <button id="pause-graphics-btn" class="action-btn secondary">CLIENTSIDE &amp; RAYTRACING [O]</button>
+          <button id="sensitivity-btn" class="action-btn secondary">Mouse Sensitivity: 1.0x</button>
+          <button id="leave-room-btn" class="action-btn danger">RETURN TO MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Clientside & Raytracing Settings Modal (Toggle with O) -->
+    <div id="graphics-menu" class="modal hidden">
+      <div class="modal-card graphics-card">
+        <div class="modal-header">
+          <div>
+            <h2>CLIENTSIDE &amp; RAYTRACING</h2>
+            <span class="hint">Real-time reflections, raycast Global Illumination, soft shadows &amp; client preferences</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="hint">[O / ESC] Close</span>
+            <button id="gfx-close-btn" type="button" class="mini-btn">✕ CLOSE</button>
+          </div>
+        </div>
+
+        <div class="gfx-presets">
+          <span class="map-switch-label">RT PRESET</span>
+          <button type="button" class="map-btn" data-rt-preset="off">OFF</button>
+          <button type="button" class="map-btn active" data-rt-preset="hybrid">HYBRID RT</button>
+          <button type="button" class="map-btn" data-rt-preset="ultra">ULTRA RT</button>
+          <button id="gfx-reset-btn" type="button" class="mini-btn" style="margin-left:auto;">RESET DEFAULTS</button>
+        </div>
+
+        <div id="gfx-grid" class="gfx-grid">
+          <button type="button" class="gfx-item" data-gfx-key="rtReflections">
+            <div class="gfx-item-head"><strong>RT Reflections</strong><span class="gfx-pill on" id="gfx-val-rtReflections">ON</span></div>
+            <small>Live CubeCamera + PMREM environment reflections on blood, chrome, water &amp; glass</small>
+          </button>
+          <button type="button" class="gfx-item" data-gfx-key="rtGI">
+            <div class="gfx-item-head"><strong>RT Global Illumination</strong><span class="gfx-pill on" id="gfx-val-rtGI">ON</span></div>
+            <small>Multi-ray hemisphere bounce lighting &amp; indoor/outdoor exposure</small>
+          </button>
+          <button type="button" class="gfx-item" data-gfx-key="rtShadows">
+            <div class="gfx-item-head"><strong>RT Soft Shadows</strong><span class="gfx-pill on" id="gfx-val-rtShadows">ON</span></div>
+            <small>High-resolution player-following shadow frustum (up to 4K in Ultra)</small>
+          </button>
+          <button type="button" class="gfx-item" data-gfx-key="rtVolumetrics">
+            <div class="gfx-item-head"><strong>RT Eye Adaptation</strong><span class="gfx-pill on" id="gfx-val-rtVolumetrics">ON</span></div>
+            <small>Dynamic indoor/outdoor exposure adaptation</small>
+          </button>
+          <button type="button" class="gfx-item" data-gfx-key="clientSideOnly">
+            <div class="gfx-item-head"><strong>Client-Side Spawns</strong><span class="gfx-pill" id="gfx-val-clientSideOnly">OFF</span></div>
+            <small>Keep spawned dummies/props &amp; arena clears local only in multiplayer</small>
+          </button>
+          <button type="button" class="gfx-item" data-gfx-key="bloodScale">
+            <div class="gfx-item-head"><strong>Client Blood &amp; Gore</strong><span class="gfx-pill on" id="gfx-val-bloodScale">1.0x</span></div>
+            <small>Adjust client-side blood droplet, mist &amp; gore density</small>
+          </button>
+          <button type="button" class="gfx-item" data-gfx-key="casingLimit">
+            <div class="gfx-item-head"><strong>Client Shell Casings</strong><span class="gfx-pill on" id="gfx-val-casingLimit">450</span></div>
+            <small>Max persistent physical bullet casings &amp; shells on your client</small>
+          </button>
+          <button type="button" class="gfx-item" data-gfx-key="fov">
+            <div class="gfx-item-head"><strong>Client FOV</strong><span class="gfx-pill on" id="gfx-val-fov">75°</span></div>
+            <small>Base camera field of view (70° – 95°)</small>
+          </button>
+          <button type="button" class="gfx-item" data-gfx-key="resScale">
+            <div class="gfx-item-head"><strong>Client Resolution Scale</strong><span class="gfx-pill on" id="gfx-val-resScale">100%</span></div>
+            <small>Render scale factor (75% / 100% / HiDPI)</small>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Lobby / Title Screen -->
+    <div id="lobby-screen">
+      <div class="lobby-backdrop"></div>
+      <div class="lobby-card">
+        <div class="logo-block">
+          <div class="logo-tag">3D RAGDOLL &amp; GORE PHYSICS SANDBOX <span class="beta-badge">BETA</span></div>
+          <h1>BLOOD<span>PHYSICS</span></h1>
+          <p class="subtitle">Articulated ragdolls, dismemberment, arterial spray, realistic dying animations &amp; online multiplayer.</p>
+        </div>
+
+        <div class="form-group">
+          <label for="player-name-input">CALLSIGN</label>
+          <input id="player-name-input" type="text" maxlength="16" placeholder="Player" value="" />
+        </div>
+
+        <div class="form-group">
+          <label>SELECT MAP</label>
+          <div id="lobby-map-picker" class="map-picker">
+            <button type="button" class="map-btn active" data-map="arena">Industrial Lab</button>
+            <button type="button" class="map-btn" data-map="city">Downtown City</button>
+            <button type="button" class="map-btn" data-map="bridge">River Bridge</button>
+            <button type="button" class="map-btn" data-map="house">2-Story House</button>
+            <button type="button" class="map-btn" data-map="river">River Gorge</button>
+          </div>
+        </div>
+
+        <div class="lobby-actions">
+          <button id="btn-host" class="primary-btn">
+            <span>HOST ONLINE ROOM</span>
+            <small>Get shareable code &amp; invite link for friends</small>
+          </button>
+
+          <div class="join-row">
+            <input id="room-code-input" type="text" maxlength="8" placeholder="ENTER ROOM CODE" />
+            <button id="btn-join" class="action-btn">JOIN ROOM</button>
+          </div>
+
+          <button id="btn-solo" class="action-btn secondary">
+            PLAY SOLO / OFFLINE SANDBOX
+          </button>
+
+          <button id="lobby-graphics-btn" class="action-btn secondary">
+            CLIENTSIDE &amp; RAYTRACING SETTINGS
+          </button>
+        </div>
+
+        <div id="lobby-status" class="lobby-status"></div>
+
+        <div class="lobby-footer">
+          <span>WASD Move</span>
+          <span>1-9 Hotbar</span>
+          <span>I / Tab Inventory</span>
+          <span>E Carry · F Stash</span>
+          <span>Q Spawn · O Graphics</span>
+          <span>T Bullet Time</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast notifications -->
+    <div id="toast" class="hidden"></div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
